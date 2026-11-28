@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b3d5c">
+<title>Reel Florida</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sunny, salty, arcade-y — a bait-shop sign that plays like a console game
+   IDEA: a Florida tackle-box lure card; the water scene IS the screen
+   PICTURE: full-bleed canvas scene per spot (lagoon dawn, Keys flats, Okeechobee, Gulf)
+   COLOUR and TYPE: sky & water of each spot lead; coral #ff6b4a accent; Rubik 900 titles
+   LAYOUT: portrait phone, thumb controls bottom, HUD top, overlays as cards */
+:root{--coral:#ff6b4a;--sun:#ffd166;--deep:#06263a;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:var(--ink);font:16px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas#c{display:block;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh}
+.hidden{display:none!important}
+.overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 24px);text-align:center;background:linear-gradient(180deg,rgba(6,38,58,.25),rgba(6,38,58,.85) 60%);overflow-y:auto;touch-action:pan-y;z-index:5}
+.logo{font-weight:900;font-size:clamp(46px,14vw,76px);line-height:.92;letter-spacing:-1px;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+.logo span{color:var(--sun)}
+.tag{margin:0;font-size:17px;max-width:30ch;opacity:.92}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.big{background:var(--coral);color:#fff;font-weight:700;font-size:19px;padding:15px 34px;border-radius:999px;min-height:52px;box-shadow:0 6px 0 #c4442b}
+.big:active{transform:translateY(3px);box-shadow:0 3px 0 #c4442b}
+.ghost{background:rgba(255,255,255,.14);padding:12px 22px;border-radius:999px;min-height:46px;font-weight:500}
+details.how{max-width:420px;text-align:left;background:rgba(0,0,0,.28);border-radius:14px;padding:10px 16px;font-size:15px}
+details.how summary{font-weight:700;cursor:pointer;padding:4px 0}
+details.how ol{padding-left:20px;margin:8px 0}
+details.how li{margin:6px 0}
+.caps{font-size:14px;max-width:420px;opacity:.9}
+.caps div{margin:3px 0}
+h2{margin:0;font-weight:900;font-size:34px;line-height:1.05}
+#spotList{display:grid;gap:12px;width:100%;max-width:440px}
+.spot{display:flex;align-items:center;gap:14px;text-align:left;padding:12px;border-radius:16px;background:rgba(255,255,255,.1);min-height:76px}
+.spot i{flex:none;width:58px;height:58px;border-radius:12px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.spot b{display:block;font-size:18px}
+.spot small{opacity:.8;font-size:14px}
+.cardbox{background:#fffaf0;color:#14303f;border-radius:22px;padding:20px;max-width:380px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.cardbox h3{margin:2px 0 0;font-size:30px;font-weight:900;line-height:1.05}
+.cardbox .wt{font-size:22px;font-weight:700;color:#c4442b}
+.cardbox p{font-size:15px;margin:10px 0 0;text-align:left}
+.pb{display:inline-block;background:var(--sun);color:#14303f;font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;margin-top:6px}
+#cardFish{width:100%;height:120px;display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#hudTop{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 0;z-index:3;pointer-events:none}
+#hudTop>*{pointer-events:auto}
+#menuBtn{width:44px;height:44px;border-radius:12px;background:rgba(0,0,0,.3);font-size:20px}
+.drag{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.3);border-radius:12px;padding:0 4px;height:44px;font-size:14px}
+.drag button{width:40px;height:40px;font-size:22px;font-weight:700;border-radius:10px}
+.drag b{display:inline-block;min-width:3.2em;text-align:center}
+#probe{position:fixed;top:0;height:env(safe-area-inset-top);width:1px;visibility:hidden}
+#menu .ghost{min-width:230px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="probe"></div>
+
+<div id="hudTop" class="hidden">
+  <button id="menuBtn" aria-label="Menu">☰</button>
+  <div class="drag"><button id="dragDn" aria-label="Loosen drag">−</button><span>Drag <b id="dragVal">60%</b></span><button id="dragUp" aria-label="Tighten drag">+</button></div>
+</div>
+
+<div id="title" class="overlay">
+  <div class="logo">REEL<br><span>FLORIDA</span></div>
+  <p class="tag">Flick to cast. Crank to reel. Feel every run in your hands.</p>
+  <button id="startBtn" class="big">Start fishing</button>
+  <details class="how"><summary>How to play</summary>
+    <ol>
+      <li><b>Cast:</b> hold the phone upright like a rod and flick it forward. Harder flick, longer cast; tilt left or right to aim.</li>
+      <li><b>Work the lure:</b> crank the reel wheel slowly, or give a small tug back to twitch it. Feel for nibbles.</li>
+      <li><b>Strike:</b> when you feel the hard thump, pull the phone back toward you to set the hook. Too early and you spook it.</li>
+      <li><b>Fight:</b> the reel wheel is the only touch control — crank to gain line. Tilt the phone up for pressure; tilt it against the fish's run to turn it. Don't crank while the drag is buzzing.</li>
+      <li><b>Jumps:</b> dip the phone down — bow to the king — or it'll throw the hook.</li>
+      <li><b>Tension:</b> too much snaps the line, too little lets the hook fall out. Set the drag with − / +.</li>
+    </ol>
+  </details>
+</div>
+
+<div id="spots" class="overlay hidden">
+  <h2>Pick your spot</h2>
+  <div id="caps" class="caps"></div>
+  <div id="spotList"></div>
+  <button class="ghost" id="spotSens">Sensor check</button>
+</div>
+
+<div id="card" class="overlay hidden">
+  <div class="cardbox">
+    <canvas id="cardFish" width="680" height="240"></canvas>
+    <h3 id="cName"></h3>
+    <div class="wt" id="cWt"></div>
+    <div id="cPb"></div>
+    <p id="cFact"></p>
+  </div>
+  <div class="row"><button class="big" id="againBtn">Release &amp; cast again</button><button class="ghost" id="cSpotBtn">Change spot</button></div>
+</div>
+
+<div id="sensors" class="overlay hidden">
+  <h2>Sensor check</h2>
+  <div class="cardbox" style="text-align:left;font-size:15px" id="sensTxt"></div>
+  <div id="sensHit" style="font-weight:900;font-size:26px;min-height:34px;color:#ffd166"></div>
+  <p class="tag" style="font-size:15px">Hold the phone upright, then flick it forward and pull it back. Each one should light up above.</p>
+  <div class="row"><button class="big" id="sensDone">Done</button><button class="ghost" id="sensFlip">Flip direction</button></div>
+</div>
+<div id="menu" class="overlay hidden">
+  <h2>Paused</h2>
+  <button class="big" id="resumeBtn">Resume</button>
+  <button class="ghost" id="hapBtn"></button>
+  <button class="ghost" id="motBtn"></button>
+  <button class="ghost" id="flipBtn"></button>
+  <button class="ghost" id="testBtn">Test vibration</button>
+  <button class="ghost" id="mSensBtn">Sensor check</button>
+  <button class="ghost" id="mSpotBtn">Change spot</button>
+</div>
+
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id);
+const cvs=$('c'),ctx=cvs.getContext('2d');
+let W=0,H=0,HZ=0,safeTop=0;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,rand=(a,b)=>a+Math.random()*(b-a),now=()=>performance.now();
+const mod=(v,m)=>((v%m)+m)%m;
+
+/* ---------------- data ---------------- */
+const SPOTS=[
+ {id:'lagoon',name:'Mosquito Lagoon',sub:'Shallow inshore flats, Space Coast · dawn',sky:['#33406e','#f0936a','#ffd59c'],water:['#82a3a3','#284f58'],shore:'mangrove',sunLow:true,spool:250,
+  fish:[{n:'Redfish',min:3,max:30,p:40,spd:.75,jump:0,shake:.6,end:1.1,dive:0,c:'#c47a3d',fact:'Redfish (red drum) carry a black spot near the tail, which may fool predators into attacking the wrong end.'},
+   {n:'Spotted Seatrout',min:1,max:9,p:30,spd:.5,jump:.2,shake:.8,end:.6,dive:0,c:'#a3aea6',fact:'Despite the name, spotted seatrout are not trout. They belong to the drum family, like redfish.'},
+   {n:'Snook',min:4,max:28,p:20,spd:.9,jump:.5,shake:.7,end:1.2,dive:0,c:'#cfc8ab',fact:'Snook are subtropical fish and very sensitive to cold water, which shapes where they live in Florida.'},
+   {n:'Black Drum',min:5,max:50,p:10,spd:.6,jump:0,shake:.3,end:1.5,dive:.3,c:'#4d4d4d',fact:'Black drum make a croaking, drumming sound using muscles around their swim bladder.'}]},
+ {id:'keys',name:'Florida Keys Flats',sub:'Gin-clear water · chase the flats slam',sky:['#2f86cf','#8bd0f2','#eaf8ff'],water:['#5fd0cc','#16809a'],shore:'keys',spool:300,
+  fish:[{n:'Bonefish',min:3,max:12,p:35,spd:1.25,jump:0,shake:.2,end:1.0,dive:0,c:'#d9dfe2',fact:'Bonefish are nicknamed the "gray ghost" for how hard they are to see on the flats, and are famous for blistering first runs.'},
+   {n:'Permit',min:10,max:40,p:15,spd:1.0,jump:0,shake:.4,end:1.6,dive:0,c:'#c5cbd3',fact:'Permit are notoriously picky eaters, so landing one is a big deal for flats anglers.'},
+   {n:'Tarpon',min:40,max:160,p:20,spd:1.1,jump:1,shake:.5,end:2.2,dive:0,c:'#e6ebf0',fact:'Tarpon, the "silver king," can gulp air at the surface. When one jumps, anglers drop the rod tip — "bow to the king" — to avoid breaking off.'},
+   {n:'Great Barracuda',min:5,max:40,p:30,spd:1.15,jump:.4,shake:.5,end:.8,dive:0,c:'#a2b3b8',fact:'Barracuda are ambush hunters that strike with explosive bursts of speed.'}]},
+ {id:'okee',name:'Lake Okeechobee',sub:'Freshwater grass beds & lily pads',sky:['#4a78a6','#a0c6de','#f4e7c5'],water:['#667f55','#2c4632'],shore:'cypress',spool:200,
+  fish:[{n:'Largemouth Bass',min:1,max:13,p:45,spd:.8,jump:.7,shake:.8,end:.9,dive:0,c:'#6f8a3c',fact:'The Florida largemouth bass is Florida\'s official state freshwater fish.'},
+   {n:'Bluegill',min:.3,max:1.8,p:25,spd:.5,jump:0,shake:.6,end:.4,dive:0,c:'#5d6f8a',fact:'Across the South, bluegill and other sunfish are often just called "bream," pronounced "brim."'},
+   {n:'Speckled Perch',min:.5,max:3.5,p:20,spd:.45,jump:0,shake:.4,end:.5,dive:0,c:'#aaa98e',fact:'Black crappie are called "specks" or speckled perch by many Florida anglers.'},
+   {n:'Bowfin',min:2,max:14,p:10,spd:.9,jump:.1,shake:.9,end:1.3,dive:.3,c:'#5b5a3a',fact:'Bowfin are an ancient lineage of fish that can gulp air, letting them survive in low-oxygen swamp water.'}]},
+ {id:'gulf',name:'Gulf Offshore',sub:'Blue water off the Panhandle',sky:['#1d5ca6','#6fb2e8','#dbeffd'],water:['#1f63a6','#0a2c59'],shore:'none',spool:400,
+  fish:[{n:'Red Snapper',min:3,max:25,p:35,spd:.7,jump:0,shake:.5,end:.9,dive:.5,c:'#d9534f',fact:'Red snapper are a prized Gulf reef fish, and their recreational season is tightly regulated.'},
+   {n:'Gag Grouper',min:5,max:45,p:20,spd:.85,jump:0,shake:.3,end:1.3,dive:1,c:'#7d6b5a',fact:'Grouper bolt for rocks and ledges when hooked, so anglers try to haul them off the bottom fast.'},
+   {n:'Mahi-Mahi',min:5,max:50,p:25,spd:1.1,jump:.9,shake:.6,end:1.1,dive:0,c:'#e3c23a',fact:'Mahi-mahi are also called dolphinfish (no relation to dolphins) and flash brilliant gold, green and blue.'},
+   {n:'King Mackerel',min:10,max:50,p:20,spd:1.3,jump:.2,shake:.3,end:1.2,dive:0,c:'#9aa9b8',fact:'Big king mackerel are called "smokers" because their runs can make a reel\'s drag scream.'}]}
+];
+
+/* ---------------- storage ---------------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const bests=store.get('reelfl_bests',{});
+const settings=Object.assign({haptics:true,motion:true,flip:false},store.get('reelfl_settings',{}));
+const saveSettings=()=>store.set('reelfl_settings',settings);
+
+/* ---------------- audio ---------------- */
+let AC=null,noiseBuf=null,zingGain=null;
+function audioInit(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();
+ noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const ch=noiseBuf.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
+ const src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=3400;bp.Q.value=3;
+ zingGain=AC.createGain();zingGain.gain.value=0;src.connect(bp);bp.connect(zingGain);zingGain.connect(AC.destination);src.start();}catch(e){AC=null}}
+function blip(f,dur,vol){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02);}
+function splashSnd(size){if(!AC)return;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=noiseBuf;f.type='lowpass';f.frequency.value=700+size*1400;g.gain.setValueAtTime(.06+.25*size,t);g.gain.exponentialRampToValueAtTime(.0001,t+.3+size*.5);s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t,Math.random()*.4);s.stop(t+1);}
+function setZing(v){if(zingGain&&AC)zingGain.gain.setTargetAtTime(v,AC.currentTime,.03);}
+
+/* ---------------- haptics ---------------- */
+const canVibe=typeof navigator.vibrate==='function';
+let shakeAmp=0,pulse=0;
+function buzz(pattern,vis){vis=vis==null?.5:vis;shakeAmp=Math.max(shakeAmp,vis*9);pulse=Math.max(pulse,vis);
+ if(settings.haptics&&canVibe){try{navigator.vibrate(pattern)}catch(e){}}}
+function stopBuzz(){if(canVibe){try{navigator.vibrate(0)}catch(e){}}}
+
+/* ---------------- motion ---------------- */
+const mot={beta:null,gamma:null,has:false,buf:[],ob:[],nOri:0,nMot:0,lastOri:0,rot:0,src:'none'};
+let inFrame=true;try{inFrame=window.self!==window.top}catch(e){}
+function onOri(e){if(e.beta==null)return;const t=now();mot.nOri++;mot.lastOri=t;mot.src='orientation';mot.beta=e.beta;mot.gamma=e.gamma;mot.has=true;mot.ob.push([t,e.beta]);while(mot.ob.length&&t-mot.ob[0][0]>700)mot.ob.shift();}
+// forward flick = top of phone tips away (beta drops); pull back = top tips toward you (beta rises)
+function betaSwing(win){const t=now(),k=settings.flip?-1:1;let hi=-1e9,lo=1e9,drop=0,rise=0;for(const s of mot.ob){if(t-s[0]>win)continue;const b=s[1]*k;drop=Math.max(drop,hi-b);rise=Math.max(rise,b-lo);hi=Math.max(hi,b);lo=Math.min(lo,b);}return{drop,rise};}
+function onMot(e){const t=now(),g=e.accelerationIncludingGravity;
+ // fallback: derive pitch/roll from gravity when the phone sends no orientation events
+ if(g&&g.y!=null&&g.z!=null&&t-mot.lastOri>500){mot.nMot++;mot.has=true;mot.src='accelerometer';const b=Math.atan2(g.y,g.z)*180/Math.PI;mot.beta=mot.beta==null?b:lerp(mot.beta,b,.5);mot.gamma=Math.atan2(-(g.x||0),Math.hypot(g.y,g.z))*180/Math.PI;mot.ob.push([t,mot.beta]);while(mot.ob.length&&t-mot.ob[0][0]>700)mot.ob.shift();}
+ const r=e.rotationRate;if(!r||(r.alpha==null&&r.beta==null&&r.gamma==null))return;
+ const m=Math.hypot(r.alpha||0,r.beta||0,r.gamma||0);mot.has=true;mot.nMot++;mot.rot=m;mot.buf.push([t,m]);while(mot.buf.length&&t-mot.buf[0][0]>900)mot.buf.shift();}
+function motPeak(win){const t=now();let p=0,pt=0;for(const s of mot.buf){if(t-s[0]<=win&&s[1]>p){p=s[1];pt=s[0];}}return[p,pt];}
+const motionOn=()=>settings.motion&&mot.has;
+function requestMotion(){const reqs=[];
+ try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')reqs.push(DeviceMotionEvent.requestPermission().catch(()=>{}));}catch(e){}
+ try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')reqs.push(DeviceOrientationEvent.requestPermission().catch(()=>{}));}catch(e){}
+ if(!mot.listening){mot.listening=true;addEventListener('deviceorientation',onOri);addEventListener('devicemotion',onMot);}return Promise.all(reqs);}
+
+/* ---------------- state ---------------- */
+const G={state:'title',spot:SPOTS[0],line:0,lure:{x:0,d:30},drag:.6,banner:null,cast:null,waitT:0,waitStart:0,nibbles:0,lastNibble:-1e9,biteT:0,pend:null,
+ fish:null,T:0,raw:0,slip:false,brk:0,slack:0,jumpStrain:0,rod:{lift:0,side:0},base:{beta:50,gamma:0},reel:0,time:0,parts:[],ripples:[],clouds:[],shore:[],pads:[],
+ hapT:0,lastJerk:0,lostT:0,hintT:0,bob:0,paused:false};
+const keys={};
+const crank={x:0,y:0,r:0,ang:0,acc:0,vel:0,click:0};
+const pad={x:0,y:0,r:0,vx:0,vy:0,active:false};
+
+function resize(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;HZ=H*.36;cvs.width=Math.round(W*d);cvs.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);
+ safeTop=$('probe').offsetHeight||0;crank.r=Math.min(80,W*.2);crank.x=W-crank.r-20;crank.y=H-crank.r-34;pad.r=Math.min(62,W*.16);pad.x=pad.r+24;pad.y=H-pad.r-40;}
+addEventListener('resize',resize);resize();
+
+function genScene(){const S=G.spot;G.clouds=[];for(let i=0;i<5;i++)G.clouds.push({x:Math.random(),y:rand(.08,.7),s:rand(.6,1.4),v:rand(.004,.012)});
+ G.shore=[];if(S.shore==='mangrove'){let h=10;for(let x=0;x<=1.0001;x+=.008){h=clamp(h+rand(-3,3),5,22);G.shore.push({x,h});}}
+ else if(S.shore==='keys'){for(let i=0;i<4;i++)G.shore.push({x:rand(0,.9),w:rand(.06,.18),h:rand(3,6),palms:Math.floor(rand(1,4))});}
+ else if(S.shore==='cypress'){for(let x=0;x<1;x+=rand(.015,.04))G.shore.push({x,h:rand(18,62),w:rand(5,11)});}
+ G.pads=[];if(S.id==='okee')for(let i=0;i<14;i++)G.pads.push({x:rand(-1.2,1.2),d:rand(6,70),r:rand(.8,1.3)});}
+genScene();
+
+/* ---------------- projection ---------------- */
+const dToY=d=>HZ+(H-HZ)*(40/(40+Math.max(0,d)));
+const persp=y=>clamp((y-HZ)/(H-HZ),0,1);
+function scr(x,d){const y=dToY(d),s=persp(y);return{x:W/2+x*W*.48*(.35+.65*s),y,s};}
+function rodTip(){return{x:W*.52+G.rod.side*W*.16,y:H*.44-G.rod.lift*H*.07};}
+
+/* ---------------- banners & hints ---------------- */
+function banner(text,sub,dur){G.banner={text,sub:sub||'',t:dur||2.2,d:dur||2.2};}
+function hint(){const m=motionOn();switch(G.state){
+ case 'aim':return m?'Raise the phone like a rod · flick it forward to cast':'No motion sensors — swipe up to cast';
+ case 'casting':return '';
+ case 'waiting':return m?'Crank slowly to retrieve · small tug back to twitch':'Crank slowly to retrieve · tap to twitch';
+ case 'bite':return m?'PULL the phone back toward you!':'SWIPE UP to set the hook!';
+ case 'fight':return m?'Crank to reel · tilt up for pressure · tilt against the run':'Crank to reel · rod pad: lift & steer';
+ default:return '';}}
+
+/* ---------------- input ---------------- */
+const ptrs=new Map();
+const crankVisible=()=>G.state==='waiting'||G.state==='fight'||G.state==='bite';
+const padVisible=()=>G.state==='fight'&&!motionOn();
+function updPad(p){pad.vx=clamp((p.x-pad.x)/pad.r,-1,1);pad.vy=clamp((pad.y-p.y)/pad.r,-1,1);}
+function vel(p){const h=p.hist,a=h[0],b=h[h.length-1],dt=Math.max(1,b[0]-a[0]);const tv={vx:(b[1]-a[1])/dt,vy:(b[2]-a[2])/dt};
+ const tot=now()-p.st;if(tot<450){const ov={vx:(p.x-p.sx)/tot,vy:(p.y-p.sy)/tot};if(ov.vy<tv.vy)return ov;}return tv;}
+cvs.addEventListener('pointerdown',e=>{e.preventDefault();audioInit();const t=now();
+ const p={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,st:t,role:'screen',used:false,hist:[[t,e.clientX,e.clientY]]};
+ if(crankVisible()&&Math.hypot(p.x-crank.x,p.y-crank.y)<crank.r*1.35){p.role='crank';p.ang=Math.atan2(p.y-crank.y,p.x-crank.x);}
+ else if(padVisible()&&Math.hypot(p.x-pad.x,p.y-pad.y)<pad.r*1.5){p.role='pad';pad.active=true;updPad(p);}
+ ptrs.set(e.pointerId,p);try{cvs.setPointerCapture(e.pointerId)}catch(_){}});
+cvs.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const t=now();p.x=e.clientX;p.y=e.clientY;p.hist.push([t,p.x,p.y]);while(p.hist.length>2&&t-p.hist[0][0]>120)p.hist.shift();
+ if(p.role==='crank'){const a=Math.atan2(p.y-crank.y,p.x-crank.x);let d=a-p.ang;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;p.ang=a;crank.ang=a;crank.acc+=Math.abs(d);crank.click+=Math.abs(d);if(crank.click>Math.PI/4){crank.click=0;blip(2300,.012,.025);}}
+ else if(p.role==='pad')updPad(p);
+ else if(!motionOn()&&!p.used&&(G.state==='waiting'||G.state==='bite')){const v=vel(p);if(v.vy<-1&&p.sy-p.y>40){p.used=true;onJerk();}}});
+function ptrUp(e){const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
+ if(p.role==='pad'){pad.active=false;pad.vx=0;pad.vy=0;return;}if(p.role!=='screen'||e.type==='pointercancel')return;
+ if(motionOn())return;
+ if(G.state==='aim')tryCast(p);
+ else if(G.state==='waiting'&&!p.used&&now()-p.st<280&&Math.hypot(p.x-p.sx,p.y-p.sy)<16)twitch();}
+cvs.addEventListener('pointerup',ptrUp);cvs.addEventListener('pointercancel',ptrUp);
+cvs.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key==='h'||e.key==='H')onJerk();});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+
+/* ---------------- casting ---------------- */
+function tryCast(p){let power=0,dir=0,q=1,src='';
+ if(!src){const v=vel(p),dy=p.sy-p.y;if(v.vy<-.6&&dy>50){power=clamp((-v.vy-.6)/2.4,.15,1);dir=clamp(v.vx/(-v.vy)*1.4,-1,1);src='s';}}
+ if(!src){banner('Swipe up to cast','',1.4);return;}
+ startCast(power,dir,q);}
+function motionCast(drop,pk){const power=clamp(.55*(drop-28)/50+.45*(pk-150)/450,.15,1),dir=clamp((mot.gamma||0)/35,-1,1);mot.ob=[];startCast(power,dir,1);}
+function startCast(power,dir,q){const maxD=G.spot.spool*.45,dist=15+(maxD-15)*power*q;
+ G.cast={t:0,dur:.55+power*.6,x:dir*.8,d:dist,q,power};G.state='casting';buzz(30,.15);blip(500,.18,.03);}
+function enterWaiting(){const c=G.cast;G.state='waiting';G.lure={x:c.x,d:c.d};G.line=c.d;G.waitStart=now();G.waitT=rand(3,8);
+ G.nibbles=Math.random()<.75?1+Math.floor(Math.random()*3):0;const p=scr(c.x,c.d);splash(p.x,p.y,10,.5*p.s+.3);ripple(p.x,p.y,p.s);splashSnd(.3);buzz(25,.2);
+ if(c.power>.85)banner('Bomb cast!',Math.round(c.d)+' ft',1.4);else if(c.power<.3)banner('Short cast',Math.round(c.d)+' ft · flick harder',1.6);else banner(Math.round(c.d)+' ft','',1.1);}
+function twitch(){G.lure.d=Math.max(5,G.lure.d-1.5);G.line=G.lure.d;G.waitT-=.7;G.bob=1;buzz(12,.08);const p=scr(G.lure.x,G.lure.d);ripple(p.x,p.y,p.s);blip(900,.03,.02);}
+function onJerk(){if(G.state==='bite'){hookSet();return;}
+ if(G.state==='waiting'){if(now()-G.waitStart<1200)return;if(now()-G.lastNibble<1500){banner('Too early!','You spooked it',1.6);G.waitT=rand(4,8);G.nibbles=Math.floor(rand(0,3));G.lastNibble=-1e9;buzz([20,40,20],.3);}else twitch();}}
+function pickFish(){const fs=G.spot.fish,tot=fs.reduce((a,f)=>a+f.p,0);let r=Math.random()*tot;for(const f of fs){r-=f.p;if(r<=0)return f;}return fs[0];}
+
+/* ---------------- fight ---------------- */
+function hookSet(){const sp=G.pend||pickFish();const wt=sp.min+(sp.max-sp.min)*Math.pow(Math.random(),2);const norm=(wt-sp.min)/(sp.max-sp.min);
+ G.fish=Object.assign({},sp,{wt,norm,force:.35+.45*norm+.25*(sp.spd-.5),stam:1,mode:'run',mt:rand(1.5,3),x:G.lure.x,dir:Math.random()<.5?-1:1,d:G.line,jumpU:-1,depth:0,turn:0,boil:0});
+ G.base={beta:mot.beta==null?50:mot.beta,gamma:mot.gamma==null?0:mot.gamma};G.brk=0;G.slack=0;G.T=.45;G.jumpStrain=0;G.baseT=.8;G.state='fight';G.hintT=3.5;
+ buzz([180,40,90],1);banner('FISH ON!','',1.4);const p=scr(G.fish.x,G.fish.d);splash(p.x,p.y,18,.8);splashSnd(.6);}
+function nextMode(f){const s=f.stam,o=[['run',(.2+.5*s*Math.min(1.2,f.spd))*(f.mode==='run'?.4:1)],['shake',.25*f.shake],['rest',.25+.5*(1-s)]];
+ if(f.jump&&s>.2)o.push(['jump',.24*f.jump*s]);if(f.dive&&s>.25&&f.depth<.5)o.push(['dive',.3*f.dive]);
+ let r=Math.random()*o.reduce((a,x)=>a+x[1],0),m='rest';for(const x of o){r-=x[1];if(r<=0){m=x[0];break;}}
+ f.mode=m;const motionHint=motionOn();
+ if(m==='run'){f.mt=rand(1.5,3.5)*(.6+.6*s);if(Math.random()<.5)f.dir*=-1;buzz(260,.9);if(s>.5&&Math.random()<.5)banner('It\'s running!','',1.1);}
+ else if(m==='shake'){f.mt=rand(.8,1.8);}
+ else if(m==='rest'){f.mt=rand(1,2.5)*(1.3-s*.5);}
+ else if(m==='dive'){f.mt=rand(2,4);buzz([200,60,200],.8);banner('Heading for the rocks!',motionHint?'Rod up and crank hard':'Pad up and crank hard',1.8);}
+ else if(m==='jump'){f.jumpU=-.5;G.jumpStrain=0;buzz([60,30,60,30,60],.6);banner('Coming up — BOW!',motionHint?'Dip the phone down':'Pull the rod pad down',1.6);}}
+function lose(reason){const f=G.fish;const msg={snap:['SNAP!','Line broke — ease off the drag'],slack:['Hook fell out','Keep tension on the line'],spooled:['Spooled!','It took all your line'],
+ rocks:['Cut off in the rocks','Crank harder with the rod up'],jumpsnap:['Snapped on the jump','Bow to the king next time'],jumpthrow:['Threw the hook!','Dip the rod when it jumps']}[reason];
+ banner(msg[0],msg[1]+(f?` · it felt like ${f.wt<10?f.wt.toFixed(1):Math.round(f.wt)} lb`:''),3);buzz(reason==='snap'||reason==='jumpsnap'?[400]:[120,80,120],1);
+ if(reason==='snap'||reason==='jumpsnap')blip(160,.25,.06);setZing(0);G.state='lost';G.lostT=3;}
+function fmtWt(w){let lb=Math.floor(w),oz=Math.round((w-lb)*16);if(oz===16){lb++;oz=0;}return lb?`${lb} lb ${oz} oz`:`${oz} oz`;}
+function land(){const f=G.fish;G.state='landed';setZing(0);buzz([60,60,60,60,250],1);const p=scr(f.x,f.d);splash(p.x,p.y,22,1);splashSnd(.8);
+ const k=G.spot.id+':'+f.n,pb=!bests[k]||f.wt>bests[k];if(pb){bests[k]=f.wt;store.set('reelfl_bests',bests);}
+ $('cName').textContent=f.n;$('cWt').textContent=fmtWt(f.wt);$('cFact').textContent=f.fact;
+ $('cPb').innerHTML=pb?'<span class="pb">New personal best</span>':'';$('cPb').lastChild&&($('cPb').lastChild.textContent=pb?'New personal best':'');
+ if(!pb){const s=document.createElement('small');s.style.opacity='.7';s.textContent='Best: '+fmtWt(bests[k]);$('cPb').appendChild(s);}
+ const cc=$('cardFish').getContext('2d');cc.clearRect(0,0,680,240);const len=Math.min(600,260+60*Math.log2(1+f.wt));drawFish(cc,340,125,len,f.c,0,1,f.n);
+ setTimeout(()=>{if(G.state==='landed')$('card').classList.remove('hidden');},700);}
+
+function rodInput(){let lift=0,side=0;
+ if(motionOn()&&mot.beta!=null){const b=G.state==='fight'?G.base:{beta:50,gamma:0};lift=clamp((mot.beta-b.beta)/30,-1,1);side=clamp(((mot.gamma||0)-b.gamma)/25,-1,1);}
+ else if(G.state==='fight'){lift=pad.vy;side=pad.vx;}
+ if(keys.ArrowUp)lift=1;if(keys.ArrowDown)lift=-1;if(keys.ArrowLeft)side=-1;if(keys.ArrowRight)side=1;return[lift,side];}
+
+function fightUpdate(dt){const f=G.fish,r=G.rod,S=G.spot;
+ if(G.baseT>0){G.baseT-=dt;if(G.baseT<=0&&mot.beta!=null)G.base={beta:mot.beta,gamma:mot.gamma||0};}
+ if(f.mode==='jump'){const was=f.jumpU;f.jumpU+=dt;
+  if(was<0&&f.jumpU>=0){const p=scr(f.x,f.d);splash(p.x,p.y,20,.9);splashSnd(.7);buzz([90,30,90],.9);}
+  if(f.jumpU>=0&&r.lift>-.25)G.jumpStrain+=dt;
+  if(f.jumpU>=1){const p=scr(f.x,f.d);splash(p.x,p.y,24,1);splashSnd(.9);buzz(300,1);f.jumpU=-1;
+   if(G.jumpStrain>.5)return lose(Math.random()<.5?'jumpsnap':'jumpthrow');if(G.jumpStrain<.2)banner('Nice bow!','',1);f.mode='rest';f.mt=rand(.8,1.5);}}
+ else{f.mt-=dt;if(f.mt<=0)nextMode(f);}
+ const mult={run:1,shake:.65,rest:.22,jump:.5,dive:.95}[f.mode];
+ const osc=f.mode==='shake'?.4+.6*(.5+.5*Math.sin(G.time*28)):1;
+ let raw=f.force*mult*(.35+.65*f.stam)*osc+G.reel*.32+Math.max(0,r.lift)*.12+f.d*.0006;
+ if(f.mode==='jump'&&f.jumpU>=0){if(r.lift>-.25)raw+=.3;else raw*=.5;}
+ G.raw=raw;G.slip=raw>G.drag;
+ const T=G.slip?G.drag+(raw-G.drag)*.12:raw;
+ if(G.slip)f.d+=(raw-G.drag)/raw*(8+16*f.spd)*dt*(f.mode==='run'?1:.5);else f.d-=G.reel*11*dt;
+ G.T=lerp(G.T,T,1-Math.exp(-dt*12));
+ if(G.T>.93)G.brk+=dt*(G.T-.9)*12;else G.brk=Math.max(0,G.brk-dt*.6);if(G.brk>=1)return lose('snap');
+ if(G.T<.09)G.slack+=dt*(f.mode==='jump'?1.6:1);else G.slack=Math.max(0,G.slack-dt*1.5);if(G.slack>2.4)return lose('slack');
+ if(f.d>S.spool)return lose('spooled');
+ if(f.mode==='dive'){const win=G.reel>.45&&r.lift>.15&&!G.slip;f.depth=Math.max(0,f.depth+dt*(win?-.35:.28));if(f.depth>=1)return lose('rocks');}else f.depth=Math.max(0,f.depth-dt*.1);
+ const opp=r.side*f.dir<0?1+.7*Math.min(1,Math.abs(r.side)):1-.25*Math.min(1,Math.abs(r.side));
+ f.stam=clamp(f.stam-(.01+(G.slip?.02:0)+.055*G.T*(1+.5*Math.max(0,r.lift))*opp)/f.end*dt+(G.T<.15?.01*dt:0),0,1);
+ const sp={run:.45,shake:.08,rest:.06,jump:.12,dive:.12}[f.mode]*f.spd;f.x+=f.dir*sp*dt;if(Math.abs(f.x)>.95){f.x=Math.sign(f.x)*.95;f.dir*=-1;}
+ if(opp>1.3&&f.mode==='run'){f.turn+=dt;if(f.turn>1.2){f.dir*=-1;f.turn=0;f.mt=Math.min(f.mt,.6);banner('Turned it!','',.9);buzz(60,.4);}}else f.turn=Math.max(0,f.turn-dt*.5);
+ if(f.mode==='run'){f.boil-=dt;if(f.boil<=0){f.boil=.18;const p=scr(f.x,f.d);ripple(p.x,p.y,p.s);}}
+ if(f.d<=10){if(f.stam<.3)return land();if(f.mode!=='run'){f.mode='run';f.mt=rand(1.5,2.5);buzz(280,1);banner('Boatside surge!','',1.2);}f.d=Math.max(f.d,8);}
+ G.line=f.d;
+ G.hintT-=dt;if(G.hintT<=0&&G.hintT>-1){G.hintT=-5;banner(f.norm>.7?'Feels like a big one…':f.norm<.25?'Not a monster.':'Solid fish!','',1.4);}
+ G.hapT-=dt;if(G.hapT<=0){G.hapT=.12;let pat;
+  if(f.mode==='jump'&&f.jumpU>=0)pat=[40,20,40];else if(G.slip)pat=[10,20,10,20,10,20];else if(f.mode==='shake')pat=[28,32,28,32];
+  else if(G.T>.85)pat=[115];else pat=G.T>.12?[Math.min(110,Math.round(8+90*G.T))]:0;buzz(pat,G.T*.35);}
+ setZing(G.slip?.05+.08*Math.min(1,(raw-G.drag)*3):0);}
+
+/* ---------------- fx ---------------- */
+function splash(x,y,n,size){for(let i=0;i<n;i++)G.parts.push({x,y,vx:rand(-60,60)*size,vy:-rand(60,200)*size,life:rand(.5,.9),r:rand(1,3)*(.5+size)});}
+function ripple(x,y,s){G.ripples.push({x,y,r:2,s:s||.5,life:1});}
+
+/* ---------------- update ---------------- */
+function update(dt){shakeAmp*=Math.exp(-dt*10);pulse*=Math.exp(-dt*6);
+ const inst=crank.acc/dt;crank.acc=0;crank.vel=lerp(crank.vel,inst,1-Math.exp(-dt*(inst>crank.vel?10:5)));G.reel=clamp(crank.vel/(4*Math.PI),0,1);if(keys.r||keys.R||keys.Enter)G.reel=Math.max(G.reel,.7);
+ for(const c of G.clouds){c.x+=c.v*dt;if(c.x>1.25)c.x=-.25;}
+ for(let i=G.parts.length;i--;){const p=G.parts[i];p.vy+=420*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)G.parts.splice(i,1);}
+ for(let i=G.ripples.length;i--;){const r=G.ripples[i];r.r+=40*dt*(.4+r.s);r.life-=dt*.9;if(r.life<=0)G.ripples.splice(i,1);}
+ if(G.banner){G.banner.t-=dt;if(G.banner.t<=0)G.banner=null;}
+ G.bob*=Math.exp(-dt*5);
+ const[li,si]=rodInput();G.rod.lift=lerp(G.rod.lift,li,1-Math.exp(-dt*10));G.rod.side=lerp(G.rod.side,si,1-Math.exp(-dt*10));
+ if(G.paused)return;
+ if(G.state!==G.prevState){G.prevState=G.state;G.stateT=now();}
+ if(motionOn()){
+  if(G.state==='aim'&&now()-G.stateT>600){const sw=betaSwing(400),[pk]=motPeak(400);if(sw.drop>28&&(pk>150||sw.drop>45))motionCast(sw.drop,pk);}
+  else if((G.state==='waiting'||G.state==='bite')&&now()>G.lastJerk+600){const sw=betaSwing(300);if(sw.rise>18){G.lastJerk=now();mot.ob=[];onJerk();}}}
+ switch(G.state){
+  case 'casting':G.cast.t+=dt;if(G.cast.t>=G.cast.dur)enterWaiting();break;
+  case 'waiting':{if(G.reel>.02){G.lure.d-=G.reel*10*dt;G.lure.x*=1-G.reel*dt*.4;G.line=G.lure.d;if(G.lure.d<6){G.state='aim';banner('Reeled in','Cast again',1.2);break;}}
+   const f=G.reel>.08&&G.reel<.55?2.2:1;G.waitT-=dt*f;
+   if(G.waitT<=0){if(G.nibbles>0){G.nibbles--;G.lastNibble=now();G.bob=.6;buzz(18,.2);G.waitT=rand(.5,1.2);const p=scr(G.lure.x,G.lure.d);ripple(p.x,p.y,p.s);}
+    else{G.pend=pickFish();G.state='bite';G.biteT=1.05;G.bob=1.5;buzz([70,40,160],1);const p=scr(G.lure.x,G.lure.d);splash(p.x,p.y,14,.6);splashSnd(.5);banner('STRIKE!','',1);}}
+   setZing(0);break;}
+  case 'bite':G.biteT-=dt;if(G.biteT<=0){G.state='waiting';G.waitStart=now();G.waitT=rand(4,8);G.nibbles=Math.floor(rand(0,3));G.pend=null;banner('Missed it!','Set the hook faster',1.5);}break;
+  case 'fight':fightUpdate(dt);break;
+  case 'lost':G.lostT-=dt;if(G.lostT<=0)G.state='aim';break;}}
+
+/* ---------------- drawing ---------------- */
+function drawFish(c,x,y,len,col,ang,flip,name){c.save();c.translate(x,y);c.rotate(ang*flip);c.scale(flip,1);c.fillStyle=col;
+ c.beginPath();c.ellipse(0,0,len*.5,len*.17,0,0,Math.PI*2);c.fill();
+ c.beginPath();c.moveTo(-len*.44,0);c.lineTo(-len*.7,-len*.2);c.lineTo(-len*.62,0);c.lineTo(-len*.7,len*.2);c.closePath();c.fill();
+ c.beginPath();c.moveTo(-len*.18,-len*.14);c.quadraticCurveTo(0,-len*.32,len*.16,-len*.15);c.fill();
+ c.fillStyle='rgba(255,255,255,.28)';c.beginPath();c.ellipse(len*.04,len*.06,len*.36,len*.06,0,0,Math.PI*2);c.fill();
+ c.fillStyle='rgba(0,0,0,.12)';c.beginPath();c.ellipse(len*.04,-len*.07,len*.4,len*.06,0,0,Math.PI*2);c.fill();
+ if(name==='Redfish'){c.fillStyle='#111';c.beginPath();c.arc(-len*.36,-len*.02,len*.035,0,Math.PI*2);c.fill();}
+ c.fillStyle='#fff';c.beginPath();c.arc(len*.33,-len*.03,Math.max(1.5,len*.035),0,Math.PI*2);c.fill();
+ c.fillStyle='#111';c.beginPath();c.arc(len*.335,-len*.03,Math.max(1,len*.02),0,Math.PI*2);c.fill();c.restore();}
+
+function drawScene(){const S=G.spot;
+ let g=ctx.createLinearGradient(0,0,0,HZ);g.addColorStop(0,S.sky[0]);g.addColorStop(.62,S.sky[1]);g.addColorStop(1,S.sky[2]);ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,HZ+22);
+ const sx=W*.74,sy=S.sunLow?HZ-14:HZ*.28,sr=S.sunLow?30:22;
+ g=ctx.createRadialGradient(sx,sy,0,sx,sy,sr*5);g.addColorStop(0,'rgba(255,240,200,.75)');g.addColorStop(1,'rgba(255,240,200,0)');ctx.fillStyle=g;ctx.fillRect(sx-sr*5,sy-sr*5,sr*10,sr*10);
+ ctx.fillStyle=S.sunLow?'#ffcf7a':'#fff7d6';ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.7)';for(const c of G.clouds){const x=c.x*W,y=c.y*HZ*.8,s=c.s*24;for(const e of [[0,0,2.2,.55],[.8,-.35,1.1,.6],[-.9,-.2,.9,.5]]){ctx.beginPath();ctx.ellipse(x+e[0]*s,y+e[1]*s,e[2]*s,e[3]*s,0,0,Math.PI*2);ctx.fill();}}
+ // shore
+ if(S.shore==='mangrove'){ctx.fillStyle='#1f3a2c';ctx.beginPath();ctx.moveTo(0,HZ+1);for(const p of G.shore)ctx.lineTo(p.x*W,HZ-p.h);ctx.lineTo(W,HZ+1);ctx.fill();}
+ else if(S.shore==='keys'){for(const k of G.shore){ctx.fillStyle='#2f5b3a';ctx.fillRect(k.x*W,HZ-k.h,k.w*W,k.h+1);for(let i=0;i<k.palms;i++){const px=(k.x+k.w*(i+.5)/k.palms)*W,top=HZ-k.h-26;ctx.strokeStyle='#2b4a33';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,HZ-k.h);ctx.quadraticCurveTo(px+4,top+12,px+2,top);ctx.stroke();ctx.fillStyle='#2b4a33';for(let a=0;a<5;a++){ctx.beginPath();ctx.ellipse(px+2+Math.cos(a*1.26)*7,top+Math.sin(a*1.26)*3,8,2.2,a*1.26,0,Math.PI*2);ctx.fill();}}}}
+ else if(S.shore==='cypress'){ctx.fillStyle='#2c3b2a';ctx.fillRect(0,HZ-8,W,9);for(const t of G.shore){const x=t.x*W;ctx.beginPath();ctx.moveTo(x-t.w,HZ-6);ctx.lineTo(x,HZ-t.h);ctx.lineTo(x+t.w,HZ-6);ctx.fill();ctx.fillRect(x-t.w*1.6,HZ-t.h*.6,t.w*3.2,3);}}
+ // water
+ g=ctx.createLinearGradient(0,HZ,0,H);g.addColorStop(0,S.water[0]);g.addColorStop(1,S.water[1]);ctx.fillStyle=g;ctx.fillRect(-20,HZ,W+40,H-HZ+20);
+ g=ctx.createLinearGradient(0,HZ,0,H*.8);g.addColorStop(0,'rgba(255,240,200,.35)');g.addColorStop(1,'rgba(255,240,200,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx-sr,HZ);ctx.lineTo(sx+sr,HZ);ctx.lineTo(sx+sr*4,H*.8);ctx.lineTo(sx-sr*4,H*.8);ctx.fill();
+ ctx.strokeStyle='#fff';for(let i=0;i<24;i++){const d=Math.pow(1.24,i)*1.4,y=dToY(d),s=persp(y);ctx.globalAlpha=.06+.22*s;ctx.lineWidth=.6+2*s;
+  for(let k=0;k<6;k++){const x=mod(k*W/5+G.time*18*(i%2?1:-1)*(.3+s)+i*53,W+140)-70;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+12+20*s,y-1-2*s,x+24+40*s,y);ctx.stroke();}}
+ ctx.globalAlpha=1;
+ for(const p of G.pads){const q=scr(p.x,p.d),r=(6+22*q.s)*p.r;ctx.fillStyle='#3f6b33';ctx.beginPath();ctx.ellipse(q.x,q.y,r,r*.35,0,.3,Math.PI*2);ctx.lineTo(q.x,q.y);ctx.fill();}
+ ctx.strokeStyle='rgba(255,255,255,.7)';for(const r of G.ripples){ctx.globalAlpha=r.life*.7;ctx.lineWidth=1+r.s;ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*.32,0,0,Math.PI*2);ctx.stroke();}ctx.globalAlpha=1;}
+
+function fishScreen(){const f=G.fish,p=scr(f.x,f.d);let air=0;if(f.mode==='jump'){if(f.jumpU>=0)air=Math.sin(Math.PI*f.jumpU)*(40+70*p.s);}return{x:p.x,y:p.y-air,s:p.s,air,base:p};}
+
+function drawTargetAndFish(){const st=G.state,tip=rodTip();let tgt=null,T=0;
+ if(st==='casting'){const c=G.cast,u=clamp(c.t/c.dur,0,1),e=scr(c.x,c.d);tgt={x:lerp(tip.x,e.x,u),y:lerp(tip.y,e.y,u)-Math.sin(Math.PI*u)*H*.18*(.4+c.power)};T=.05;}
+ else if(st==='waiting'||st==='bite'){const p=scr(G.lure.x,G.lure.d);const sink=st==='bite'?4:0;tgt={x:p.x,y:p.y+Math.sin(G.time*3)*1.2+G.bob*3+sink};T=st==='bite'?.7:.15+G.reel*.3;
+  const r=3+6*p.s;if(st!=='bite'||Math.sin(G.time*30)>0){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(tgt.x,tgt.y-r*.4,r,Math.PI,0);ctx.fill();ctx.fillStyle='#e63b2e';ctx.beginPath();ctx.arc(tgt.x,tgt.y-r*.4,r,0,Math.PI);ctx.fill();}}
+ else if(st==='fight'||st==='landed'){const f=G.fish,q=fishScreen(),len=(14+10*Math.log2(1+f.wt))*(.35+.9*q.s);T=G.T;
+  if(q.air>0){ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(q.base.x,q.base.y,len*.5,len*.12,0,0,Math.PI*2);ctx.fill();drawFish(ctx,q.x,q.y,len,f.c,-(.5-f.jumpU)*1.3,f.dir,f.n);}
+  else{const rising=f.mode==='jump'?1+(f.jumpU+.5)*.8:1,wig=Math.sin(G.time*(f.mode==='run'?18:8))*.12;ctx.save();ctx.globalAlpha=.32*rising*(1-f.depth*.7);ctx.translate(q.x,q.y+3);ctx.rotate(wig);ctx.fillStyle='#04141f';ctx.beginPath();ctx.ellipse(0,0,len*.55*rising,len*.16*rising,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+  tgt={x:q.x+(q.air?len*.3*f.dir:0),y:q.y};}
+ else{tgt={x:tip.x+6,y:tip.y+28};T=0;}
+ // rod
+ const b={x:W*.6,y:H+30};let bt={x:tip.x,y:tip.y};if(tgt){bt.x=lerp(tip.x,tgt.x,clamp(T,0,1)*.16);bt.y=lerp(tip.y,tgt.y,clamp(T,0,1)*.22);}
+ const cp={x:lerp(b.x,tip.x,.6),y:lerp(b.y,tip.y,.6)};
+ // line
+ if(tgt){ctx.strokeStyle='rgba(255,255,240,.85)';ctx.lineWidth=1.1;const mx=(bt.x+tgt.x)/2,my=(bt.y+tgt.y)/2+(1-clamp(T,0,1))*50;ctx.beginPath();ctx.moveTo(bt.x,bt.y);ctx.quadraticCurveTo(mx,my,tgt.x,tgt.y);ctx.stroke();
+  if(st==='casting'||st==='aim'||st==='lost'){ctx.fillStyle='#e63b2e';ctx.beginPath();ctx.arc(tgt.x,tgt.y,4,0,Math.PI*2);ctx.fill();}}
+ ctx.lineCap='round';ctx.strokeStyle='#1b1b1b';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.quadraticCurveTo(cp.x,cp.y,lerp(b.x,bt.x,.45),lerp(b.y,bt.y,.45));ctx.stroke();
+ ctx.lineWidth=4.5;ctx.strokeStyle='#2a2a2a';ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.quadraticCurveTo(cp.x,cp.y,bt.x,bt.y);ctx.stroke();
+ ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.moveTo(b.x-2,b.y);ctx.quadraticCurveTo(cp.x-2,cp.y,bt.x,bt.y);ctx.stroke();
+ ctx.fillStyle='#ff6b4a';ctx.beginPath();ctx.arc(bt.x,bt.y,2.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fff';for(const p of G.parts){ctx.globalAlpha=clamp(p.life*1.5,0,1);ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
+function txt(s,x,y,size,weight,align,col){ctx.font=`${weight||500} ${size}px Rubik,system-ui,sans-serif`;ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillText(s,x+1,y+2);ctx.fillStyle=col||'#fff';ctx.fillText(s,x,y);}
+
+function drawHUD(){const st=G.state;if(st==='title')return;const top=safeTop+62;
+ if(st==='fight'){const f=G.fish,x=16,w=W-32,h=16;rr(x,top,w,h,8);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();
+  const t=clamp(G.T,0,1),col=t<.6?'#4ade80':t<.85?'#facc15':'#ef4444';rr(x,top,Math.max(h,w*t),h,8);ctx.fillStyle=col;ctx.fill();
+  if(G.brk>.05&&Math.sin(G.time*30)>0){ctx.strokeStyle='#ef4444';ctx.lineWidth=3;rr(x-2,top-2,w+4,h+4,9);ctx.stroke();}
+  const dx=x+w*G.drag;ctx.fillStyle='#fff';ctx.fillRect(dx-1.5,top-5,3,h+10);
+  txt('TENSION',x+4,top+h+12,12,700,'left');txt('drag',dx,top+h+12,12,500,'center',G.slip?'#ffd166':'#fff');
+  const energy=f.stam>.66?'Fish: strong':f.stam>.33?'Fish: tiring':'Fish: beat — bring it in';
+  txt(`${Math.round(f.d)} / ${G.spot.spool} ft`,x+w,top+h+12,12,500,'right');txt(energy,W/2,top+h+32,14,700,'center',f.stam<.33?'#4ade80':'#fff');
+  if(G.slack>.8)txt('SLACK! Reel or lift',W/2,top+h+54,16,900,'center','#ffd166');
+  if(f.mode==='dive'||f.depth>.05){const dw=Math.min(180,W*.4);rr(W/2-dw/2,top+h+68,dw,8,4);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();rr(W/2-dw/2,top+h+68,dw*f.depth,8,4);ctx.fillStyle='#a16207';ctx.fill();txt('rocks',W/2+dw/2+8,top+h+72,12,500,'left');}}
+ else if(st!=='landed'){const hs=hint();if(hs)txt(hs,W/2,top+4,14,500,'center');}
+ if(st==='waiting'||st==='bite')txt(`${Math.round(G.line)} ft out`,W/2,top+26,13,500,'center','rgba(255,255,255,.8)');
+ if(st==='aim'&&motionOn()){const[pk]=motPeak(300),w=Math.min(200,W*.5),y=H-60;rr(W/2-w/2,y,w,10,5);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();rr(W/2-w/2,y,w*clamp(pk/800,0,1),10,5);ctx.fillStyle='#ffd166';ctx.fill();txt('flick forward to cast',W/2,y+24,12,500);}
+ if(G.banner){const b=G.banner,a=clamp(b.t/.35,0,1)*clamp((b.d-b.t)/.15+.3,0,1);ctx.globalAlpha=a;txt(b.text,W/2,H*.25,clamp(W*.09,28,44),900);if(b.sub)txt(b.sub,W/2,H*.25+34,15,500);ctx.globalAlpha=1;}
+ if(crankVisible()){const c=crank;ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=`rgba(255,209,102,${.35+G.reel*.65})`;ctx.lineWidth=4;ctx.beginPath();ctx.arc(c.x,c.y,c.r-3,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=6;const kx=c.x+Math.cos(c.ang)*c.r*.68,ky=c.y+Math.sin(c.ang)*c.r*.68;ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(kx,ky);ctx.stroke();
+  ctx.fillStyle='#ff6b4a';ctx.beginPath();ctx.arc(kx,ky,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(c.x,c.y,8,0,Math.PI*2);ctx.fill();txt('REEL',c.x,c.y-c.r-12,12,700);}
+ if(padVisible()){const p=pad;ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(p.x+p.vx*p.r*.7,p.y-p.vy*p.r*.7,14,0,Math.PI*2);ctx.fill();txt('ROD',p.x,p.y-p.r-12,12,700);}
+ if(pulse>.03){ctx.strokeStyle=`rgba(255,107,74,${pulse})`;ctx.lineWidth=3+pulse*8;ctx.strokeRect(0,0,W,H);}}
+
+function render(){ctx.save();ctx.translate((Math.random()-.5)*shakeAmp,(Math.random()-.5)*shakeAmp);ctx.clearRect(-20,-20,W+40,H+40);drawScene();drawTargetAndFish();ctx.restore();drawHUD();}
+let last=now();function frame(){const t=now(),dt=Math.min(.05,Math.max(.001,(t-last)/1000));last=t;G.time+=dt;update(dt);render();requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+window.__reel=G;
+
+/* ---------------- UI wiring ---------------- */
+function show(id){['title','spots','card','menu','sensors'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
+function capsText(){const m=mot.has,el=$('caps');el.textContent='';
+ if(!m&&(inFrame||!window.isSecureContext)){const w=document.createElement('div');w.style.cssText='color:#ffd166;font-weight:700';w.textContent=inFrame?'This preview window blocks motion sensors. Open the hosted page directly in Chrome.':'This page isn\'t on https://, so the browser blocks motion sensors.';el.append(w);}
+ const a=document.createElement('div');a.textContent=m?'Motion sensors: on — cast and fight with the phone.':'Motion sensors: not available here — touch mode (swipe & rod pad).';
+ const b=document.createElement('div');b.textContent=canVibe?'Vibration: on — feel the fight.':'Vibration: not supported in this browser (iPhone Safari blocks it) — the screen pulses instead.';el.append(a,b);}
+$('spotList').innerHTML=SPOTS.map((s,i)=>`<button class="spot" data-i="${i}"><i style="background:linear-gradient(180deg,${s.sky[1]} 0 45%,${s.water[0]} 45% 100%)"></i><span><b>${s.name}</b><small>${s.sub}</small></span></button>`).join('');
+$('spotList').addEventListener('click',e=>{const b=e.target.closest('.spot');if(!b)return;G.spot=SPOTS[+b.dataset.i];genScene();G.state='aim';G.fish=null;show(null);$('hudTop').classList.remove('hidden');banner(G.spot.name,G.spot.sub,2.4);});
+$('startBtn').addEventListener('click',()=>{audioInit();requestMotion();buzz(40,.3);capsText();show('spots');setTimeout(capsText,700);setTimeout(capsText,2000);});
+$('againBtn').addEventListener('click',()=>{show(null);G.state='aim';G.fish=null;});
+const toSpots=()=>{show('spots');capsText();G.paused=false;G.state='spots';setZing(0);stopBuzz();$('hudTop').classList.add('hidden');};
+$('cSpotBtn').addEventListener('click',toSpots);$('mSpotBtn').addEventListener('click',toSpots);
+function menuLabels(){$('hapBtn').textContent='Vibration: '+(settings.haptics?'On':'Off')+(canVibe?'':' (not supported)');$('motBtn').textContent='Motion controls: '+(settings.motion?'On':'Off')+(mot.has?'':' (no sensors)');$('flipBtn').textContent='Cast/strike direction: '+(settings.flip?'Flipped':'Normal');}
+$('flipBtn').addEventListener('click',()=>{settings.flip=!settings.flip;saveSettings();menuLabels();});
+$('menuBtn').addEventListener('click',()=>{G.paused=true;stopBuzz();setZing(0);menuLabels();show('menu');});
+$('resumeBtn').addEventListener('click',()=>{G.paused=false;show(G.state==='landed'?'card':null);});
+$('hapBtn').addEventListener('click',()=>{settings.haptics=!settings.haptics;saveSettings();menuLabels();});
+$('motBtn').addEventListener('click',()=>{settings.motion=!settings.motion;saveSettings();menuLabels();});
+$('testBtn').addEventListener('click',()=>{buzz([60,60,60,60,200,80,30,30,30,30,30],1);});
+const setDrag=v=>{G.drag=clamp(Math.round(v*20)/20,.25,1);$('dragVal').textContent=Math.round(G.drag*100)+'%';buzz(8,.05);blip(1200,.02,.02);};
+$('dragDn').addEventListener('click',()=>setDrag(G.drag-.05));$('dragUp').addEventListener('click',()=>setDrag(G.drag+.05));
+let sensBack='spots',sensTimer=0,hitT=0;
+function openSensors(from){sensBack=from;audioInit();requestMotion();show('sensors');clearInterval(sensTimer);sensTimer=setInterval(()=>{
+ const yes=(b,t,f)=>(b?'✅ ':'❌ ')+(b?t:f);const f=v=>v==null?'—':Math.round(v)+'°';
+ const L=[yes(!inFrame,'Opened directly (not in a preview frame)','Inside a preview frame — sensors are blocked here. Open the hosted link in Chrome.'),
+  yes(window.isSecureContext,'Secure page (https)','Not https — browser blocks sensors'),
+  yes(mot.nOri>0,'Orientation events: '+mot.nOri,'No orientation events'),
+  yes(mot.nMot>0,'Motion events: '+mot.nMot,'No motion events'),
+  'Using: '+mot.src+' · tilt '+f(mot.beta)+' · side '+f(mot.gamma)+' · spin '+Math.round(mot.rot)+'°/s',
+  yes(canVibe,'Vibration supported','Vibration not supported in this browser')];
+ const el=$('sensTxt');el.textContent='';for(const l of L){const d=document.createElement('div');d.style.margin='4px 0';d.textContent=l;el.append(d);}
+ const sw=betaSwing(350);if(sw.drop>28){$('sensHit').textContent='Forward flick ✓ (cast)';hitT=now();mot.ob=[];buzz(40,.3);}else if(sw.rise>18){$('sensHit').textContent='Pull back ✓ (hook set)';hitT=now();mot.ob=[];buzz(40,.3);}
+ else if(now()-hitT>1500)$('sensHit').textContent='';},100);}
+$('spotSens').addEventListener('click',()=>openSensors('spots'));$('mSensBtn').addEventListener('click',()=>openSensors('menu'));
+$('sensDone').addEventListener('click',()=>{clearInterval(sensTimer);if(sensBack==='menu'){menuLabels();show('menu');}else{capsText();show('spots');}});
+$('sensFlip').addEventListener('click',()=>{settings.flip=!settings.flip;saveSettings();$('sensFlip').textContent='Direction: '+(settings.flip?'Flipped':'Normal');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBuzz();setZing(0);if(G.state==='fight'||G.state==='waiting'){G.paused=true;menuLabels();show('menu');}}});
+}
+</script>
+</body>
+</html>
